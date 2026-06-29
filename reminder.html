@@ -142,6 +142,14 @@ input[type="text"] { flex: 1; min-width: 200px; }
     <button class="btn btn-small btn-primary" onclick="requestPermission()">授权通知</button>
   </div>
 
+  <div class="card" style="padding:16px 24px;">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span style="color:var(--muted);font-size:14px;white-space:nowrap;">👤 提醒称呼：</span>
+      <input type="text" id="nameInput" value="丁浩妍" placeholder="输入你的名字" maxlength="10" style="flex:1;min-width:120px;padding:8px 12px;font-size:14px;" onchange="saveName()">
+      <span style="color:var(--muted);font-size:12px;">语音播报时会使用这个称呼</span>
+    </div>
+  </div>
+
   <!-- 添加提醒 -->
   <div class="card">
     <div class="card-title">
@@ -343,6 +351,7 @@ function renderReminders() {
   }).join('');
 }
 renderReminders();
+loadName();
 
 function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
 
@@ -350,7 +359,8 @@ function escapeHtml(text) { const d = document.createElement('div'); d.textConte
 function fireAlert(text, logMsg) {
   const now = new Date();
   const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
-  const speakText = `现在是${timeStr}，丁浩妍记得${text}`;
+  const name = getName();
+  const speakText = `现在是${timeStr}，${name}记得${text}`;
   // 1. 浏览器桌面通知（带图标、可点击跳转）
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
@@ -501,6 +511,19 @@ function setPomodoro(minutes, el) {
 
 /* 键盘快捷键 */
 document.getElementById('textInput').addEventListener('keydown', e => { if (e.key === 'Enter') addReminder(); });
+
+/* ================= 称呼设置 ================= */
+const NAME_KEY = 'reminder_name';
+function getName() {
+  try { return localStorage.getItem(NAME_KEY) || '丁浩妍'; } catch { return '丁浩妍'; }
+}
+function saveName() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (val) { localStorage.setItem(NAME_KEY, val); addLog(`称呼已设为：${val}`); }
+}
+function loadName() {
+  document.getElementById('nameInput').value = getName();
+}
 
 /* ================= PWA Service Worker 注册 ================= */
 if ('serviceWorker' in navigator) {

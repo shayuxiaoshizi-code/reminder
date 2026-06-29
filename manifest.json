@@ -2,7 +2,7 @@
   "name": "提醒助手",
   "short_name": "提醒",
   "description": "定时提醒、番茄钟、语音朗读",
-  "start_url": "./reminder.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",

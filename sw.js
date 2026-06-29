@@ -1,6 +1,6 @@
 const CACHE_NAME = 'reminder-v1';
 const urlsToCache = [
-  './reminder.html',
+  './index.html',
   './manifest.json'
 ];
 

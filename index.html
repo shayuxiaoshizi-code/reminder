@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="./manifest.json">
+<title>提醒助手</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent2: #a78bfa;
+  --danger: #f87171;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --border: #334155;
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+.container { width: 100%; max-width: 640px; }
+
+/* 头部 */
+.header { text-align: center; margin-bottom: 32px; }
+.clock { font-size: 48px; font-weight: 300; letter-spacing: 2px; color: var(--accent); text-shadow: 0 0 20px rgba(56,189,248,0.3); }
+.date { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+/* 卡片 */
+.card { background: var(--card); border-radius: 16px; padding: 24px; margin-bottom: 20px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+.card-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+
+/* 输入区 */
+.input-row { display: flex; gap: 12px; flex-wrap: wrap; }
+input, textarea, select {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px; color: var(--text);
+  padding: 12px 16px; font-size: 15px; outline: none; transition: border-color .2s, box-shadow .2s;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+input[type="time"] { flex: 0 0 120px; }
+input[type="text"] { flex: 1; min-width: 200px; }
+.btn {
+  border: none; border-radius: 12px; padding: 12px 24px; font-size: 15px; cursor: pointer;
+  transition: transform .15s, opacity .15s; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+.btn-primary:hover { opacity: 0.9; }
+.btn-secondary { background: var(--border); color: var(--text); }
+.btn-secondary:hover { background: #475569; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { opacity: 0.9; }
+.btn-small { padding: 6px 12px; font-size: 13px; }
+
+/* 提醒列表 */
+.reminder-list { display: flex; flex-direction: column; gap: 10px; }
+.reminder-item {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  background: var(--bg); border-radius: 12px; border: 1px solid var(--border); transition: background .2s;
+}
+.reminder-item:hover { background: rgba(56,189,248,0.05); }
+.reminder-item.disabled { opacity: 0.5; }
+.reminder-time { font-size: 18px; font-weight: 700; color: var(--accent); min-width: 64px; }
+.reminder-text { flex: 1; font-size: 15px; }
+.reminder-actions { display: flex; gap: 8px; align-items: center; }
+
+/* 开关 */
+.toggle { appearance: none; width: 44px; height: 24px; background: var(--border); border-radius: 12px; position: relative; cursor: pointer; transition: background .2s; }
+.toggle::after { content: ''; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.toggle:checked { background: var(--success); }
+.toggle:checked::after { transform: translateX(20px); }
+
+/* 空状态 */
+.empty { text-align: center; color: var(--muted); padding: 24px; font-size: 14px; }
+
+/* 番茄钟 */
+.pomodoro-display { text-align: center; font-size: 56px; font-weight: 200; letter-spacing: 4px; color: var(--accent); margin: 12px 0; font-variant-numeric: tabular-nums; }
+.pomodoro-controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.pomodoro-presets { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.preset-btn { background: var(--bg); border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; transition: all .2s; }
+.preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.1); }
+
+/* 状态标签 */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.badge-soon { background: rgba(248,113,113,0.15); color: var(--danger); }
+.badge-ok { background: rgba(52,211,153,0.15); color: var(--success); }
+
+/* 通知权限 */
+.permission-banner {
+  background: linear-gradient(90deg, rgba(56,189,248,0.1), rgba(167,139,250,0.1)); border: 1px solid var(--accent);
+  border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.permission-banner.hidden { display: none; }
+
+/* 日志 */
+.log-area { font-size: 13px; color: var(--muted); margin-top: 12px; max-height: 120px; overflow-y: auto; }
+.log-entry { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.log-entry:last-child { border-bottom: none; }
+.log-time { color: var(--accent); font-family: monospace; }
+
+/* 响应式 */
+@media (max-width: 520px) {
+  .clock { font-size: 36px; }
+  .pomodoro-display { font-size: 42px; }
+  .input-row { flex-direction: column; }
+  input[type="time"], input[type="text"] { flex: 1 1 auto; width: 100%; }
+  .reminder-item { flex-wrap: wrap; }
+}
+
+/* 动画 */
+@keyframes popIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+.reminder-item { animation: popIn .3s ease; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.pomodoro-active .pomodoro-display { animation: pulse 1s infinite; }
+
+/* 测试区 */
+.test-area { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="date" id="date">...</div>
+  </div>
+
+  <div class="permission-banner" id="permBanner">
+    <span>需要浏览器通知权限，才能在到点时弹出桌面提醒</span>
+    <button class="btn btn-small btn-primary" onclick="requestPermission()">授权通知</button>
+  </div>
+
+  <div class="card" style="padding:16px 24px;">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span style="color:var(--muted);font-size:14px;white-space:nowrap;">👤 提醒称呼：</span>
+      <input type="text" id="nameInput" value="丁浩妍" placeholder="输入你的名字" maxlength="10" style="flex:1;min-width:120px;padding:8px 12px;font-size:14px;" onchange="saveName()">
+      <span style="color:var(--muted);font-size:12px;">语音播报时会使用这个称呼</span>
+    </div>
+  </div>
+
+  <!-- 添加提醒 -->
+  <div class="card">
+    <div class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      添加提醒
+    </div>
+    <div class="input-row">
+      <input type="time" id="timeInput">
+      <input type="text" id="textInput" placeholder="写提醒内容，比如「休息5分钟」「开会」「喝水」" maxlength="60">
+      <button class="btn btn-primary" onclick="addReminder()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        添加
+      </button>
+    </div>
+  </div>
+
+  <!-- 提醒列表 -->
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between;">
+      <span style="display:flex;align-items:center;gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2" stroke-linecap="round"><path d="M8 6h10M8 12h10M8 18h10M6 6h.01M6 12h.01M6 18h.01"/></svg>
+        我的提醒
+      </span>
+      <button class="btn btn-small btn-secondary" onclick="testReminder()">🔔 测试提醒</button>
+    </div>
+    <div id="reminderList" class="reminder-list">
+      <div class="empty">还没有提醒，添加一个吧</div>
+    </div>
+  </div>
+
+  <!-- 触发日志 -->
+  <div class="card" id="logCard" style="display:none;">
+    <div class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      触发记录
+    </div>
+    <div id="logArea" class="log-area"></div>
+  </div>
+
+  <!-- 番茄钟 -->
+  <div class="card" id="pomodoroCard">
+    <div class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      番茄钟
+    </div>
+    <div class="pomodoro-display" id="pomoDisplay">25:00</div>
+    <div class="pomodoro-controls">
+      <button class="btn btn-primary" id="pomoStartBtn" onclick="togglePomodoro()">开始</button>
+      <button class="btn btn-small btn-secondary" onclick="resetPomodoro()">重置</button>
+    </div>
+    <div class="pomodoro-presets">
+      <button class="preset-btn active" onclick="setPomodoro(25, this)">25 分钟</button>
+      <button class="preset-btn" onclick="setPomodoro(15, this)">15 分钟</button>
+      <button class="preset-btn" onclick="setPomodoro(45, this)">45 分钟</button>
+      <button class="preset-btn" onclick="setPomodoro(5, this)">5 分钟</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================= 数据 & 存储 ================= */
+const STORAGE_KEY = 'reminders_v1';
+const TRIGGERED_KEY = 'reminders_triggered_v1';
+let reminders = loadReminders();
+let lastTriggered = loadTriggered();
+
+function loadReminders() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } }
+function saveReminders() { localStorage.setItem(STORAGE_KEY, JSON.stringify(reminders)); }
+function loadTriggered() { try { return JSON.parse(localStorage.getItem(TRIGGERED_KEY)) || {}; } catch { return {}; } }
+function saveTriggered() { localStorage.setItem(TRIGGERED_KEY, JSON.stringify(lastTriggered)); }
+function generateId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* 设置默认时间为当前时间的下一分钟 */
+function setDefaultTime() {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() + 1);
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('timeInput').value = `${h}:${m}`;
+}
+setDefaultTime();
+
+/* ================= 日志 ================= */
+function addLog(msg) {
+  const card = document.getElementById('logCard');
+  const area = document.getElementById('logArea');
+  const now = new Date();
+  const time = now.toLocaleTimeString('zh-CN', { hour12: false });
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">${time}</span>　${msg}`;
+  area.insertBefore(entry, area.firstChild);
+  if (area.children.length > 20) area.removeChild(area.lastChild);
+  card.style.display = '';
+}
+
+/* ================= 当前时间 & 触发检查 ================= */
+let lastCheckMin = '';
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+  document.getElementById('date').textContent = now.toLocaleDateString('zh-CN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  checkReminders(now);
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* 页面从后台切回时，立即检查一次 */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    const now = new Date();
+    checkReminders(now);
+  }
+});
+
+function checkReminders(now) {
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const timeKey = `${h}:${m}`;
+  const todayKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+
+  // 同一分钟只检查一次（避免每秒重复触发）
+  if (timeKey === lastCheckMin) return;
+  lastCheckMin = timeKey;
+
+  for (const r of reminders) {
+    if (!r.enabled) continue;
+    if (r.time === timeKey) {
+      const triggerKey = `${r.id}_${todayKey}`;
+      if (lastTriggered[triggerKey] !== true) {
+        lastTriggered[triggerKey] = true;
+        saveTriggered();
+        fireAlert(r.text, `提醒触发：${r.time} ${r.text}`);
+      }
+    }
+  }
+}
+
+/* ================= 提醒操作 ================= */
+function addReminder() {
+  const timeVal = document.getElementById('timeInput').value;
+  const textVal = document.getElementById('textInput').value.trim();
+  if (!timeVal || !textVal) { alert('请填写时间和提醒内容'); return; }
+
+  const [h, m] = timeVal.split(':').map(Number);
+  if (h > 23 || m > 59) { alert('时间格式不正确'); return; }
+
+  reminders.push({ id: generateId(), time: timeVal, text: textVal, enabled: true });
+  saveReminders();
+  renderReminders();
+  addLog(`添加了提醒 ${timeVal}「${textVal}」`);
+  document.getElementById('textInput').value = '';
+  setDefaultTime();
+}
+
+function deleteReminder(id) {
+  const r = reminders.find(x => x.id === id);
+  reminders = reminders.filter(x => x.id !== id);
+  saveReminders();
+  renderReminders();
+  if (r) addLog(`删除了提醒 ${r.time}「${r.text}」`);
+}
+
+function toggleReminder(id) {
+  const r = reminders.find(x => x.id === id);
+  if (r) { r.enabled = !r.enabled; saveReminders(); renderReminders(); addLog(`${r.enabled ? '启用' : '禁用'}了提醒 ${r.time}`); }
+}
+
+function getReminderStatus(timeStr) {
+  const now = new Date();
+  const [th, tm] = timeStr.split(':').map(Number);
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), th, tm, 0);
+  if (target < now) target.setDate(target.getDate() + 1);
+  const diffMin = Math.round((target - now) / 60000);
+  if (diffMin <= 5) return { label: diffMin <= 0 ? '到点' : diffMin + '分钟后', cls: 'badge-soon' };
+  return { label: '等待中', cls: 'badge-ok' };
+}
+
+function renderReminders() {
+  const list = document.getElementById('reminderList');
+  if (!reminders.length) { list.innerHTML = '<div class="empty">还没有提醒，添加一个吧</div>'; return; }
+  reminders.sort((a, b) => a.time.localeCompare(b.time));
+  list.innerHTML = reminders.map(r => {
+    const st = getReminderStatus(r.time);
+    return `
+      <div class="reminder-item ${r.enabled ? '' : 'disabled'}">
+        <div class="reminder-time">${r.time}</div>
+        <div class="reminder-text">${escapeHtml(r.text)}</div>
+        <div class="reminder-actions">
+          <span class="badge ${st.cls}">${st.label}</span>
+          <input type="checkbox" class="toggle" ${r.enabled ? 'checked' : ''} onchange="toggleReminder('${r.id}')" title="启用/禁用">
+          <button class="btn btn-small btn-danger" onclick="deleteReminder('${r.id}')" title="删除">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+renderReminders();
+loadName();
+
+function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+
+/* ================= 触发提醒 ================= */
+function fireAlert(text, logMsg) {
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  const name = getName();
+  const speakText = `现在是${timeStr}，${name}记得${text}`;
+  // 1. 浏览器桌面通知（带图标、可点击跳转）
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      const notif = new Notification('⏰ 提醒', {
+        body: speakText,
+        icon: 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'128\' height=\'128\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2338bdf8\' stroke-width=\'2\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'10\'/%3E%3Cpath d=\'M12 8v4l3 3\'/%3E%3C/svg%3E',
+        badge: 'data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'64\' height=\'64\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2338bdf8\' stroke-width=\'2\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'10\'/%3E%3Cpath d=\'M12 8v4l3 3\'/%3E%3C/svg%3E',
+        requireInteraction: true,
+        tag: 'reminder-' + Date.now()
+      });
+      notif.onclick = () => {
+        window.focus();
+        notif.close();
+      };
+    } catch (e) {}
+  }
+  // 2. 提示音
+  playBeep();
+  // 3. 语音朗读
+  speak(speakText);
+  // 日志
+  addLog(logMsg || `触发提醒：${timeStr} ${speakText}`);
+}
+
+/* 测试按钮 */
+function testReminder() {
+  fireAlert('这是一条测试提醒', '测试提醒已触发');
+}
+
+/* 请求通知权限 */
+function requestPermission() {
+  if (!('Notification' in window)) { alert('你的浏览器不支持通知功能'); return; }
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') {
+      document.getElementById('permBanner').classList.add('hidden');
+      addLog('已获得通知权限');
+    } else {
+      addLog('通知权限被拒绝，仍可正常使用声音和语音朗读');
+    }
+  });
+}
+if ('Notification' in window && Notification.permission === 'granted') {
+  document.getElementById('permBanner').classList.add('hidden');
+}
+
+/* ================= 提示音（Web Audio API） ================= */
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) audioCtx = new AudioCtx();
+  }
+  return audioCtx;
+}
+
+function playBeep() {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    [880, 1100].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.3, now + i * 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.15);
+      osc.stop(now + i * 0.15 + 0.3);
+    });
+  } catch (e) { console.error('音效失败', e); }
+}
+
+/* ================= 语音朗读 ================= */
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN';
+  u.rate = 1.0; u.pitch = 1.0;
+  const voices = speechSynthesis.getVoices();
+  const zhVoice = voices.find(v => v.lang && (v.lang.includes('zh') || v.lang.includes('CN')));
+  if (zhVoice) u.voice = zhVoice;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+if (speechSynthesis.onvoiceschanged !== undefined) {
+  speechSynthesis.onvoiceschanged = () => {};
+}
+
+/* ================= 番茄钟 ================= */
+let pomoTime = 25 * 60;
+let pomoCurrent = 25 * 60;
+let pomoRunning = false;
+let pomoTimer = null;
+
+function formatPomo(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function togglePomodoro() {
+  const btn = document.getElementById('pomoStartBtn');
+  if (pomoRunning) {
+    clearInterval(pomoTimer);
+    pomoRunning = false;
+    btn.textContent = '继续';
+    document.getElementById('pomodoroCard').classList.remove('pomodoro-active');
+  } else {
+    if (pomoCurrent <= 0) pomoCurrent = pomoTime;
+    pomoRunning = true;
+    btn.textContent = '暂停';
+    document.getElementById('pomodoroCard').classList.add('pomodoro-active');
+    pomoTimer = setInterval(() => {
+      pomoCurrent--;
+      document.getElementById('pomoDisplay').textContent = formatPomo(pomoCurrent);
+      if (pomoCurrent <= 0) {
+        clearInterval(pomoTimer);
+        pomoRunning = false;
+        btn.textContent = '开始';
+        document.getElementById('pomodoroCard').classList.remove('pomodoro-active');
+        fireAlert('番茄钟时间到！', '番茄钟完成');
+      }
+    }, 1000);
+  }
+}
+
+function resetPomodoro() {
+  clearInterval(pomoTimer);
+  pomoRunning = false;
+  pomoCurrent = pomoTime;
+  document.getElementById('pomoDisplay').textContent = formatPomo(pomoCurrent);
+  document.getElementById('pomoStartBtn').textContent = '开始';
+  document.getElementById('pomodoroCard').classList.remove('pomodoro-active');
+}
+
+function setPomodoro(minutes, el) {
+  resetPomodoro();
+  pomoTime = minutes * 60;
+  pomoCurrent = pomoTime;
+  document.getElementById('pomoDisplay').textContent = formatPomo(pomoCurrent);
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* 键盘快捷键 */
+document.getElementById('textInput').addEventListener('keydown', e => { if (e.key === 'Enter') addReminder(); });
+
+/* ================= 称呼设置 ================= */
+const NAME_KEY = 'reminder_name';
+function getName() {
+  try { return localStorage.getItem(NAME_KEY) || '丁浩妍'; } catch { return '丁浩妍'; }
+}
+function saveName() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (val) { localStorage.setItem(NAME_KEY, val); addLog(`称呼已设为：${val}`); }
+}
+function loadName() {
+  document.getElementById('nameInput').value = getName();
+}
+
+/* ================= PWA Service Worker 注册 ================= */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('SW registered'))
+      .catch(err => console.log('SW failed', err));
+  });
+}
+
+/* ================= PWA 安装提示 ================= */
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  addLog('可安装到桌面：点击浏览器地址栏右侧的「安装」图标，或按提示添加到主屏幕');
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  addLog('已成功安装到桌面');
+});
+</script>
+</body>
+</html>
